@@ -26,7 +26,7 @@ class _PartListScreenState extends State<PartListScreen> {
     try {
       final data = await widget.api
           .getJson('/courses/${widget.course['id']}/parts/')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       final raw = data['results'] as List? ?? data as List? ?? [];
       if (mounted) {
         setState(() {

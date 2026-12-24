@@ -72,7 +72,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
     try {
       final data = await widget.api
           .getJson('/lessons/${widget.lesson.id}/')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       _fullLesson = Lesson.fromJson(data);
 
       String progressState = 'available';
@@ -80,7 +80,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
       try {
         final progData = await widget.api
             .getJson('/lessons/${widget.lesson.id}/progress/')
-            .timeout(const Duration(seconds: 3));
+            .timeout(const Duration(seconds: 60));
         savedIndex = progData['micro_step_index'] as int? ?? 0;
         progressState = progData['state'] as String? ?? 'available';
       } catch (_) {
@@ -149,7 +149,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
     try {
       final data = await widget.api
           .getJson('/lessons/${widget.lesson.id}/quiz/status/')
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 60));
       _quizCooldownSeconds = data['available'] == true
           ? 0
           : (data['retry_after_seconds'] as int? ?? 0);
@@ -170,7 +170,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
       await widget.api.putJson(
         '/lessons/${widget.lesson.id}/progress/',
         {'micro_step_index': microStepIndex, 'state': state},
-      ).timeout(const Duration(seconds: 3));
+      ).timeout(const Duration(seconds: 60));
     } catch (_) {}
   }
 
@@ -416,7 +416,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
       await widget.api.postJson(
         '/lessons/${widget.lesson.id}/quiz/attempt/',
         {'answers': {}},
-      ).timeout(const Duration(seconds: 5));
+      ).timeout(const Duration(seconds: 60));
     } catch (_) {}
 
     if (!mounted) return;
@@ -817,7 +817,7 @@ class _QuizDialogState extends State<QuizDialog> {
             '/lessons/${widget.lesson.id}/quiz/attempt/',
             {'answers': _answers},
           )
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 60));
       if (mounted) {
         Navigator.of(context).pop();
         _showResultDialog(result);

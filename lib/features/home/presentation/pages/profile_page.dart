@@ -45,7 +45,7 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() => _isLoading = true);
     try {
       final data =
-          await _api.getJson('/auth/me/').timeout(const Duration(seconds: 5));
+          await _api.getJson('/auth/me/').timeout(const Duration(seconds: 60));
       if (mounted) {
         setState(() {
           _me = data;

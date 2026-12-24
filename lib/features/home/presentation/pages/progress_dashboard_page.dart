@@ -33,7 +33,7 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
     try {
       final data = await _api
           .getJson('/gamification/me/')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       if (!mounted) return;
       setState(() {
         _data = data;

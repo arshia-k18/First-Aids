@@ -31,7 +31,7 @@ class _LessonListScreenState extends State<LessonListScreen> {
     try {
       final data = await widget.api
           .getJson('/courses/${course['id']}/lessons/')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       final results = data['results'] as List? ?? data as List? ?? [];
 
       if (mounted) {

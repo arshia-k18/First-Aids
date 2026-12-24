@@ -28,7 +28,7 @@ class _CourseLibraryPageState extends State<CourseLibraryPage> {
     try {
       final data = await _api
           .getJson('/courses/')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 60));
       final raw = data['results'] as List? ?? [];
       if (mounted) {
         setState(() {
