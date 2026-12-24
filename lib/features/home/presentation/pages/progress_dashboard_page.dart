@@ -14,6 +14,7 @@ class ProgressDashboardPage extends StatefulWidget {
 class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
   Map<String, dynamic>? _data;
   bool _isLoading = true;
+  bool _showSlowHint = false;
   bool _usingFallback = false;
   String? _error;
   late final ApiService _api;
@@ -28,8 +29,17 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
   Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
+      _showSlowHint = false;
       _error = null;
     });
+
+    // Show the "server waking up" hint if the request takes > 3s.
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted && _isLoading) {
+        setState(() => _showSlowHint = true);
+      }
+    });
+
     try {
       final data = await _api
           .getJson('/gamification/me/')
@@ -39,6 +49,7 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
         _data = data;
         _usingFallback = false;
         _isLoading = false;
+        _showSlowHint = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -56,6 +67,7 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
         _usingFallback = true;
         _error = e.toString();
         _isLoading = false;
+        _showSlowHint = false;
       });
     }
   }
@@ -63,7 +75,24 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: BaseTokens.accent));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: BaseTokens.accent),
+            if (_showSlowHint)
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Text(
+                  'Server is waking up, please wait...\n'
+                  'سرور در حال بیدار شدن است، لطفاً صبر کنید...',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+          ],
+        ),
+      );
     }
 
     final xp = _data?['xp'] ?? 0;
@@ -92,11 +121,21 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                Expanded(child: _StatCard(label: 'XP', value: '$xp', color: Colors.blueAccent)),
+                Expanded(
+                    child: _StatCard(
+                        label: 'XP', value: '$xp', color: Colors.blueAccent)),
                 const SizedBox(width: 10),
-                Expanded(child: _StatCard(label: 'سطح / Level', value: '$level', color: Colors.greenAccent)),
+                Expanded(
+                    child: _StatCard(
+                        label: 'سطح / Level',
+                        value: '$level',
+                        color: Colors.greenAccent)),
                 const SizedBox(width: 10),
-                Expanded(child: _StatCard(label: 'استرک / Streak', value: '$streak روز', color: Colors.orangeAccent)),
+                Expanded(
+                    child: _StatCard(
+                        label: 'استرک / Streak',
+                        value: '$streak روز',
+                        color: Colors.orangeAccent)),
               ],
             ),
           ),
@@ -238,7 +277,8 @@ class _ProgressDashboardPageState extends State<ProgressDashboardPage> {
                   icon: Icons.grade_rounded,
                   iconColor: Colors.orangeAccent,
                   label: 'نمره متوسط / Average Score',
-                  value: avgScore == null ? '—' : '${avgScore.toStringAsFixed(0)}%',
+                  value:
+                      avgScore == null ? '—' : '${avgScore.toStringAsFixed(0)}%',
                 ),
                 const Divider(color: Colors.white24, height: 20),
                 _summaryRow(

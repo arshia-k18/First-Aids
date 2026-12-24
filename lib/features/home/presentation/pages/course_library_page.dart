@@ -14,6 +14,7 @@ class CourseLibraryPage extends StatefulWidget {
 class _CourseLibraryPageState extends State<CourseLibraryPage> {
   List<Map<String, dynamic>> _courses = [];
   bool _isLoading = true;
+  bool _showSlowHint = false;
   late final ApiService _api;
 
   @override
@@ -24,7 +25,20 @@ class _CourseLibraryPageState extends State<CourseLibraryPage> {
   }
 
   Future<void> _loadCourses() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _showSlowHint = false;
+    });
+
+    // Show the "server waking up" hint if the request takes > 3s.
+    // Guarded by `mounted` and `_isLoading` so it never fires after completion
+    // or after disposal.
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted && _isLoading) {
+        setState(() => _showSlowHint = true);
+      }
+    });
+
     try {
       final data = await _api
           .getJson('/courses/')
@@ -33,9 +47,11 @@ class _CourseLibraryPageState extends State<CourseLibraryPage> {
       if (mounted) {
         setState(() {
           _courses = raw
-              .map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e as Map))
+              .map<Map<String, dynamic>>(
+                  (e) => Map<String, dynamic>.from(e as Map))
               .toList();
           _isLoading = false;
+          _showSlowHint = false;
         });
       }
     } catch (e) {
@@ -44,6 +60,7 @@ class _CourseLibraryPageState extends State<CourseLibraryPage> {
         setState(() {
           _courses = [];
           _isLoading = false;
+          _showSlowHint = false;
         });
       }
     }
@@ -52,7 +69,24 @@ class _CourseLibraryPageState extends State<CourseLibraryPage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: BaseTokens.accent));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: BaseTokens.accent),
+            if (_showSlowHint)
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Text(
+                  'Server is waking up, please wait...\n'
+                  'سرور در حال بیدار شدن است، لطفاً صبر کنید...',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+          ],
+        ),
+      );
     }
 
     return RefreshIndicator(
