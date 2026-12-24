@@ -31,6 +31,8 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
   int _quizCooldownSeconds = 0;
   bool _quizStatusLoading = false;
 
+  bool _lessonLoaded = false;
+
   final TextEditingController _stepNumberController = TextEditingController();
   final FocusNode _stepNumberFocus = FocusNode();
 
@@ -64,28 +66,50 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
     _stepNumberController.text = display;
   }
 
-  Future<void> _loadFullLesson() async {
+  Future<void> _loadFullLesson({bool force = false}) async {
+    if (_lessonLoaded && !force) return;
+    _lessonLoaded = true;
+
     setState(() {
       _isLoading = true;
       _error = null;
     });
+
     try {
-      final data = await widget.api
-          .getJson('/lessons/${widget.lesson.id}/')
-          .timeout(const Duration(seconds: 60));
-      _fullLesson = Lesson.fromJson(data);
+      final lessonId = widget.lesson.id;
+
+      // Fetch everything in parallel to avoid 4–5 sequential round-trips
+      // on Render's free tier.
+      final results = await Future.wait([
+        widget.api
+            .getJson('/lessons/$lessonId/')
+            .timeout(const Duration(seconds: 60)),
+        widget.api
+            .getJson('/lessons/$lessonId/progress/')
+            .timeout(const Duration(seconds: 60))
+            .catchError((_) => <String, dynamic>{}),
+        widget.api
+            .getJson('/bookmarks/')
+            .timeout(const Duration(seconds: 60))
+            .catchError((_) => <String, dynamic>{}),
+        widget.api
+            .getJson('/lessons/$lessonId/quiz/status/')
+            .timeout(const Duration(seconds: 60))
+            .catchError((_) => <String, dynamic>{}),
+      ]);
+
+      final lessonData = results[0] as Map<String, dynamic>;
+      final progData = results[1] as Map<String, dynamic>;
+      final bookmarksData = results[2] as Map<String, dynamic>;
+      final quizData = results[3] as Map<String, dynamic>;
+
+      _fullLesson = Lesson.fromJson(lessonData);
 
       String progressState = 'available';
       int savedIndex = 0;
-      try {
-        final progData = await widget.api
-            .getJson('/lessons/${widget.lesson.id}/progress/')
-            .timeout(const Duration(seconds: 60));
+      if (progData.isNotEmpty) {
         savedIndex = progData['micro_step_index'] as int? ?? 0;
         progressState = progData['state'] as String? ?? 'available';
-      } catch (_) {
-        savedIndex = 0;
-        progressState = 'available';
       }
 
       if (_fullLesson!.microSteps.isEmpty) {
@@ -119,17 +143,26 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
         }
       }
 
-      try {
-        final b = await widget.api.getJson('/bookmarks/');
-        final list = b['results'] as List? ?? b as List? ?? [];
+      _bookmarkedStepIds.clear();
+      if (bookmarksData.isNotEmpty) {
+        final list = bookmarksData['results'] as List? ??
+            bookmarksData as List? ??
+            [];
         for (final item in list) {
           if (item is Map && item['step'] != null) {
             _bookmarkedStepIds.add(item['step'].toString());
           }
         }
-      } catch (_) {}
+      }
 
-      await _refreshQuizStatus();
+      if (quizData.isNotEmpty) {
+        _quizCooldownSeconds = quizData['available'] == true
+            ? 0
+            : (quizData['retry_after_seconds'] as int? ?? 0);
+      } else {
+        _quizCooldownSeconds = 0;
+      }
+
       _syncStepNumberField(_currentStepIndex);
 
       if (mounted) setState(() => _isLoading = false);
@@ -407,7 +440,8 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
       barrierDismissible: false,
       builder: (_) => QuizDialog(lesson: _fullLesson!, api: widget.api),
     ).then((_) {
-      _loadFullLesson();
+      _lessonLoaded = false;
+      _loadFullLesson(force: true);
     });
   }
 
@@ -452,7 +486,10 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
                   style: const TextStyle(color: Colors.redAccent)),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: _loadFullLesson,
+                onPressed: () {
+                  _lessonLoaded = false;
+                  _loadFullLesson(force: true);
+                },
                 child: const Text('Retry'),
               ),
             ],
@@ -602,7 +639,6 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          // ── Step jump controls BELOW previous/next ──
           Row(
             children: [
               SizedBox(

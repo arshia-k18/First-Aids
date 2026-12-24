@@ -59,7 +59,10 @@ class _HomePageState extends State<HomePage> {
           },
         ),
       ],
-      body: pages[_currentIndex],
+      body: IndexedStack(
+  index: _currentIndex,
+  children: pages,
+),
       bottomNavigationBar: BottomNav(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
