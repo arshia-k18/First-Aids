@@ -24,7 +24,7 @@ jobs:
       - run: |
           flutter build web --release \
             --dart-define=API_BASE_URL=https://lifeready-backend.onrender.com/api \
-            --dart-define=MEDIA_BASE_URL=https://lifeready-backend.onrender.com \
+            --dart-define=MEDIA_BASE_URL=https://raw.githubusercontent.com/arshia-k18/lifeready_backend/main \
             --base-href /${{ github.event.repository.name }}/
 
       - uses: peaceiris/actions-gh-pages@v4
